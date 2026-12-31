@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pac-Man - لعبة باك مان</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    :root {
+      --bg-dark: #050811;
+      --bg-panel: rgba(15, 23, 42, 0.82);
+      --border-neon: rgba(56, 189, 248, 0.35);
+      --pac-yellow: #facc15;
+      --maze-blue: #2563eb;
+      --maze-glow: rgba(37, 99, 235, 0.65);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #0f1c3d 0%, var(--bg-dark) 75%);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      overflow: hidden;
+    }
+
+    .game-wrapper {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* الشريط العلوي للإحصائيات */
+    .hud-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-neon);
+      border-radius: 16px;
+      padding: 8px 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.85rem;
+    }
+
+    .stat-label {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .stat-val {
+      color: var(--pac-yellow);
+      font-weight: 900;
+      min-width: 22px;
+      text-align: center;
+    }
+
+    .lives {
+      font-size: 0.95rem;
+      letter-spacing: 1px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-neon);
+      color: var(--text-main);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(56, 189, 248, 0.2);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* إطار اللوحة */
+    .board-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 19 / 21;
+      max-height: 58dvh;
+      background: #02040a;
+      border-radius: 20px;
+      border: 2px solid rgba(59, 130, 246, 0.6);
+      box-shadow: 0 0 30px rgba(37, 99, 235, 0.25), inset 0 0 20px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* شاشة التراكب (البداية / الفوز / الخسارة / الإيقاف) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.84);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 10;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title {
+      font-size: clamp(1.9rem, 6vw, 2.8rem);
+      font-weight: 900;
+      color: var(--pac-yellow);
+      text-shadow: 0 0 20px rgba(250, 204, 21, 0.55);
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      color: #cbd5e1;
+      font-size: 0.92rem;
+      line-height: 1.6;
+      max-width: 360px;
+      margin-bottom: 16px;
+    }
+
+    .keys-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .key-badge {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .key-cap {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-bottom-width: 3px;
+      color: var(--pac-yellow);
+      font-family: monospace;
+      font-weight: 900;
+      font-size: 0.9rem;
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #020617;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 34px;
+      font-family: inherit;
+      font-size: 1.1rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(250, 204, 21, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 12px 30px rgba(250, 204, 21, 0.55);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* أزرار التحكم باللمس (D-Pad) خارج اللوحة */
+    .controls-panel {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 68px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 8px;
+      justify-content: center;
+      direction: ltr; /* لضمان أن اليمين يمين واليسار يسار دائماً */
+    }
+
+    .dpad-btn {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      border-bottom: 4px solid rgba(56, 189, 248, 0.65);
+      color: var(--text-main);
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.45);
+      transition: all 0.08s ease;
+    }
+
+    .dpad-btn:active, .dpad-btn.active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+      background: rgba(250, 204, 21, 0.2);
+      border-color: var(--pac-yellow);
+      color: var(--pac-yellow);
+    }
+
+    .dpad-up { grid-column: 2; grid-row: 1; }
+    .dpad-left { grid-column: 1; grid-row: 2; }
+    .dpad-down { grid-column: 2; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+
+    .hint-text {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-wrapper">
+    <!-- شريط الإحصائيات -->
+    <header class="hud-bar">
+      <div class="stats">
+        <div class="stat-pill">
+          <span class="stat-label">النقاط:</span>
+          <span class="stat-val" id="scoreEl">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">الأعلى:</span>
+          <span class="stat-val" id="highScoreEl">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">المستوى:</span>
+          <span class="stat-val" id="levelEl">1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="lives" id="livesEl">🟡🟡🟡</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="soundBtn" title="الصوت">🔊</button>
+        <button class="icon-btn" id="pauseBtn" title="إيقاف مؤقت">⏸️</button>
+      </div>
+    </header>
+
+    <!-- منطقة اللعب -->
+    <main class="board-container" id="boardContainer">
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="overlay" id="overlay">
+        <h1 class="title" id="overlayTitle">PAC-MAN</h1>
+        <p class="subtitle" id="overlayDesc">
+          التهم جميع النقاط وتجنّب الأشباح! عند أكل الكرة الكبيرة المتوهجة يمكنك مطاردة الأشباح الزرقاء لأكلها.
+        </p>
+
+        <div class="keys-row">
+          <div class="key-badge"><span class="key-cap">R</span> يمين (Right)</div>
+          <div class="key-badge"><span class="key-cap">L</span> يسار (Left)</div>
+          <div class="key-badge"><span class="key-cap">U/W/↑</span> أعلى</div>
+          <div class="key-badge"><span class="key-cap">D/S/↓</span> أسفل</div>
+        </div>
+
+        <button class="primary-btn" id="startBtn">ابدأ اللعب</button>
+      </div>
+    </main>
+
+    <!-- أزرار التحكم باللمس للجوال والتابلت -->
+    <footer class="controls-panel">
+      <div class="dpad">
+        <button class="dpad-btn dpad-up" id="btnUp" aria-label="أعلى">▲</button>
+        <button class="dpad-btn dpad-left" id="btnLeft" aria-label="يسار">◀ L</button>
+        <button class="dpad-btn dpad-down" id="btnDown" aria-label="أسفل">▼</button>
+        <button class="dpad-btn dpad-right" id="btnRight" aria-label="يمين">R ▶</button>
+      </div>
+      <div class="hint-text">اسحب بإصبعك على الشاشة أو استخدم الأزرار • الكيبورد: L يسار | R يمين</div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('boardContainer');
+
+      // عناصر الواجهة
+      const scoreEl = document.getElementById('scoreEl');
+      const highScoreEl = document.getElementById('highScoreEl');
+      const levelEl = document.getElementById('levelEl');
+      const livesEl = document.getElementById('livesEl');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayDesc = document.getElementById('overlayDesc');
+      const startBtn = document.getElementById('startBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+
+      const btnUp = document.getElementById('btnUp');
+      const btnDown = document.getElementById('btnDown');
+      const btnLeft = document.getElementById('btnLeft');
+      const btnRight = document.getElementById('btnRight');
+
+      // نظام الصوت المدمج (Web Audio API)
+      let audioCtx = null;
+      let muted = false;
+      let chompToggle = false;
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function playTone(freq, type = 'sine', dur = 0.08, vol = 0.1) {
+        if (muted || !audioCtx) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur);
+        } catch (e) {}
+      }
+
+      function playChomp() {
+        chompToggle = !chompToggle;
+        playTone(chompToggle ? 420 : 320, 'triangle', 0.055, 0.07);
+      }
+
+      // خريطة المتاهة (19 عمود × 21 صف)
+      // 1 = جدار، 0 = نقطة صغيرة، 2 = نقطة طاقة كبيرة، 3 = فراغ، 4 = باب بيت الأشباح
+      const BASE_MAP = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+        [1,2,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,2,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,0,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,0,1],
+        [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,1,1,1,0,1,1,1,3,1,3,1,1,1,0,1,1,1,1],
+        [3,3,3,1,0,1,3,3,3,3,3,3,3,1,0,1,3,3,3],
+        [1,1,1,1,0,1,3,1,1,4,1,1,3,1,0,1,1,1,1],
+        [3,3,3,3,0,3,3,1,3,3,3,1,3,3,0,3,3,3,3],
+        [1,1,1,1,0,1,3,1,1,1,1,1,3,1,0,1,1,1,1],
+        [3,3,3,1,0,1,3,3,3,3,3,3,3,1,0,1,3,3,3],
+        [1,1,1,1,0,1,3,1,1,1,1,1,3,1,0,1,1,1,1],
+        [1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1],
+        [1,0,1,1,0,1,1,1,0,1,0,1,1,1,0,1,1,0,1],
+        [1,2,0,1,0,0,0,0,0,3,0,0,0,0,0,1,0,2,1],
+        [1,1,0,1,0,1,0,1,1,1,1,1,0,1,0,1,0,1,1],
+        [1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,1],
+        [1,0,1,1,1,1,1,1,0,1,0,1,1,1,1,1,1,0,1],
+        [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+      ];
+
+      const COLS = 19;
+      const ROWS = 21;
+      let tileSize = 24;
+      let map = [];
+
+      // حالة اللعبة
+      let gameState = 'MENU'; // MENU, PLAYING, PAUSED, GAMEOVER
+      let score = 0;
+      let highScore = Number(localStorage.getItem('pacman_high_score') || 0);
+      let lives = 3;
+      let level = 1;
+      let dotsRemaining = 0;
+      let frightenedTimer = 0;
+      let frameCount = 0;
+
+      // مؤقتات وأوضاع الأشباح الأصلية (Scatter / Chase / Frightened)
+      let modeTimer = 0;
+      let waveIndex = 0;
+      let globalMode = 'SCATTER'; // SCATTER أو CHASE
+      let ghostCombo = 0;
+      let floatingTexts = [];
+
+      // موجات التشتت والملاحقة بالثواني (تحول لإطارات 60fps)
+      const WAVE_SCHEDULE = [
+        { mode: 'SCATTER', duration: 7 * 60 },
+        { mode: 'CHASE',   duration: 20 * 60 },
+        { mode: 'SCATTER', duration: 7 * 60 },
+        { mode: 'CHASE',   duration: 20 * 60 },
+        { mode: 'SCATTER', duration: 5 * 60 },
+        { mode: 'CHASE',   duration: 20 * 60 },
+        { mode: 'SCATTER', duration: 5 * 60 },
+        { mode: 'CHASE',   duration: Infinity }
+      ];
+
+      // اتجاهات الحركة
+      const DIRS = {
+        NONE:  { x: 0,  y: 0,  angle: 0 },
+        RIGHT: { x: 1,  y: 0,  angle: 0 },
+        LEFT:  { x: -1, y: 0,  angle: Math.PI },
+        UP:    { x: 0,  y: -1, angle: -Math.PI / 2 },
+        DOWN:  { x: 0,  y: 1,  angle: Math.PI / 2 }
+      };
+
+      // كائن باك مان
+      const pacman = {
+        x: 9,
+        y: 15,
+        dir: DIRS.LEFT,
+        nextDir: DIRS.LEFT,
+        speed: 0.11,
+        mouth: 0.2,
+        mouthDir: 1
+      };
+
+      // كائنات الأشباح الـ 4
+      const GHOST_COLORS = ['#ef4444', '#f472b6', '#06b6d4', '#f97316'];
+      let ghosts = [];
+
+      function resetEntities() {
+        pacman.x = 9;
+        pacman.y = 15;
+        pacman.dir = DIRS.LEFT;
+        pacman.nextDir = DIRS.LEFT;
+        pacman.speed = 0.095 + Math.min(0.03, (level - 1) * 0.008);
+
+        ghosts = [
+          {
+            id: 'blinky', name: 'Blinky',
+            x: 9, y: 7, dir: DIRS.LEFT, color: GHOST_COLORS[0],
+            scatterTarget: { x: COLS - 2, y: 0 },
+            state: 'ACTIVE', wait: 0, lastDecisionTile: ''
+          },
+          {
+            id: 'pinky', name: 'Pinky',
+            x: 9, y: 9, dir: DIRS.UP, color: GHOST_COLORS[1],
+            scatterTarget: { x: 1, y: 0 },
+            state: 'IN_HOUSE', wait: 90, lastDecisionTile: ''
+          },
+          {
+            id: 'inky', name: 'Inky',
+            x: 8, y: 9, dir: DIRS.RIGHT, color: GHOST_COLORS[2],
+            scatterTarget: { x: COLS - 1, y: ROWS - 1 },
+            state: 'IN_HOUSE', wait: 180, lastDecisionTile: ''
+          },
+          {
+            id: 'clyde', name: 'Clyde',
+            x: 10, y: 9, dir: DIRS.LEFT, color: GHOST_COLORS[3],
+            scatterTarget: { x: 0, y: ROWS - 1 },
+            state: 'IN_HOUSE', wait: 270, lastDecisionTile: ''
+          }
+        ];
+        frightenedTimer = 0;
+        ghostCombo = 0;
+        waveIndex = 0;
+        modeTimer = 0;
+        globalMode = WAVE_SCHEDULE[0].mode;
+        floatingTexts = [];
+      }
+
+      // عكس اتجاه الأشباح النشطة عند تغير الوضع (كما في اللعبة الأصلية)
+      function reverseActiveGhosts() {
+        for (const g of ghosts) {
+          if (g.state === 'ACTIVE') {
+            g.dir = { x: -g.dir.x, y: -g.dir.y, angle: 0 };
+            g.lastDecisionTile = '';
+          }
+        }
+      }
+
+      // حساب مربع الهدف لكل شبح حسب شخصيته في Pac-Man الأصلية
+      function getGhostChaseTarget(g) {
+        const px = Math.round(pacman.x);
+        const py = Math.round(pacman.y);
+
+        if (g.id === 'blinky') {
+          // Blinky (الأحمر): يطارد موقع Pac-Man الحالي مباشرة
+          return { x: px, y: py };
+        }
+
+        if (g.id === 'pinky') {
+          // Pinky (الوردي): يستهدف 4 مربعات أمام اتجاه حركة Pac-Man لمحاصرته
+          let tx = px + pacman.dir.x * 4;
+          let ty = py + pacman.dir.y * 4;
+          // محاكاة انحراف الأعلى الكلاسيكي في Pac-Man الأصلية
+          if (pacman.dir === DIRS.UP) tx -= 4;
+          return { x: tx, y: ty };
+        }
+
+        if (g.id === 'inky') {
+          // Inky (السماوي): يستخدم موقع Blinky ونقطة أمام Pac-Man بمربعين لحساب متجه مزدوج
+          const blinky = ghosts[0];
+          let pivotX = px + pacman.dir.x * 2;
+          let pivotY = py + pacman.dir.y * 2;
+          if (pacman.dir === DIRS.UP) pivotX -= 2;
+
+          const vecX = pivotX - Math.round(blinky.x);
+          const vecY = pivotY - Math.round(blinky.y);
+          return { x: pivotX + vecX, y: pivotY + vecY };
+        }
+
+        if (g.id === 'clyde') {
+          // Clyde (البرتقالي): يطارد إذا كان بعيداً > 8 مربعات، ويهرب لزاويته إذا اقترب <= 8
+          const dist = Math.hypot(g.x - pacman.x, g.y - pacman.y);
+          if (dist > 8) {
+            return { x: px, y: py };
+          }
+          return g.scatterTarget;
+        }
+
+        return { x: px, y: py };
+      }
+
+      function addFloatingScore(x, y, text, color = '#38bdf8') {
+        floatingTexts.push({ x, y, text, color, life: 55 });
+      }
+
+      function cloneMap() {
+        dotsRemaining = 0;
+        map = BASE_MAP.map(row => row.map(cell => {
+          if (cell === 0 || cell === 2) dotsRemaining++;
+          return cell;
+        }));
+      }
+
+      function updateHUD() {
+        scoreEl.textContent = score;
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem('pacman_high_score', highScore);
+        }
+        highScoreEl.textContent = highScore;
+        levelEl.textContent = level;
+        livesEl.textContent = lives > 0 ? '🟡'.repeat(lives) : '💀';
+      }
+
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        tileSize = Math.min(rect.width / COLS, rect.height / ROWS);
+      }
+
+      function isWall(col, row, allowGate = false) {
+        // السماح بالنفق الجانبي
+        if (row === 9 && (col < 0 || col >= COLS)) return false;
+        if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
+        const cell = map[row][col];
+        if (cell === 1) return true;
+        if (cell === 4 && !allowGate) return true;
+        return false;
+      }
+
+      // تحديث حركة باك مان مع Input Buffering للالتفاف السلس
+      function updatePacman() {
+        const cx = Math.round(pacman.x);
+        const cy = Math.round(pacman.y);
+        const nearCenter = Math.abs(pacman.x - cx) < 0.16 && Math.abs(pacman.y - cy) < 0.16;
+
+        // تجربة الاتجاه المطلوب عند الاقتراب من منتصف الخانة
+        if (nearCenter && pacman.nextDir !== pacman.dir) {
+          if (!isWall(cx + pacman.nextDir.x, cy + pacman.nextDir.y, false)) {
+            pacman.x = cx;
+            pacman.y = cy;
+            pacman.dir = pacman.nextDir;
+          }
+        }
+
+        const nextX = pacman.x + pacman.dir.x * pacman.speed;
+        const nextY = pacman.y + pacman.dir.y * pacman.speed;
+
+        const targetCol = Math.round(nextX + pacman.dir.x * 0.42);
+        const targetRow = Math.round(nextY + pacman.dir.y * 0.42);
+
+        if (!isWall(targetCol, targetRow, false)) {
+          pacman.x = nextX;
+          pacman.y = nextY;
+        } else {
+          pacman.x = cx;
+          pacman.y = cy;
+        }
+
+        // النفق الجانبي (Wrap-around)
+        if (pacman.x < -0.5) pacman.x = COLS - 0.5;
+        if (pacman.x > COLS - 0.5) pacman.x = -0.5;
+
+        // حركة الفم
+        pacman.mouth += pacman.mouthDir * 0.09;
+        if (pacman.mouth >= 0.42 || pacman.mouth <= 0.03) pacman.mouthDir *= -1;
+
+        // أكل النقاط
+        const pc = Math.round(pacman.x);
+        const pr = Math.round(pacman.y);
+        if (pr >= 0 && pr < ROWS && pc >= 0 && pc < COLS) {
+          if (map[pr][pc] === 0) {
+            map[pr][pc] = 3;
+            score += 10;
+            dotsRemaining--;
+            playChomp();
+            updateHUD();
+          } else if (map[pr][pc] === 2) {
+            map[pr][pc] = 3;
+            score += 50;
+            dotsRemaining--;
+            frightenedTimer = Math.max(220, 420 - (level - 1) * 35);
+            ghostCombo = 0;
+            reverseActiveGhosts();
+            playTone(660, 'square', 0.22, 0.14);
+            updateHUD();
+          }
+        }
+
+        // الفوز بالمستوى
+        if (dotsRemaining <= 0) {
+          level++;
+          score += 200;
+          playTone(880, 'triangle', 0.35, 0.16);
+          cloneMap();
+          resetEntities();
+          updateHUD();
+        }
+      }
+
+      // تحديث الأشباح بذكاء اصطناعي يحاكي Pac-Man الأصلية
+      function updateGhosts() {
+        const baseSpeed = 0.072 + Math.min(0.032, (level - 1) * 0.007);
+        // تسريع طفيف لـ Blinky عند بقاء عدد قليل من النقاط (Cruise Elroy)
+        const elroyBoost = dotsRemaining <= 25 ? 0.012 : 0;
+
+        for (const g of ghosts) {
+          // 1. انتظار الشبح داخل البيت قبل الخروج
+          if (g.state === 'IN_HOUSE') {
+            if (g.wait > 0) {
+              g.wait--;
+              // حركة اهتزازية خفيفة داخل البيت
+              g.y = 9 + Math.sin(frameCount * 0.15 + ghosts.indexOf(g)) * 0.15;
+              continue;
+            }
+            // التوجه إلى منتصف البيت (x = 9) ثم الصعود عبر البوابة (y = 7)
+            if (Math.abs(g.x - 9) > 0.08) {
+              g.x += Math.sign(9 - g.x) * 0.06;
+              continue;
+            }
+            g.x = 9;
+            if (g.y > 7) {
+              g.y -= 0.065;
+              g.dir = DIRS.UP;
+              continue;
+            }
+            g.y = 7;
+            g.state = 'ACTIVE';
+            g.dir = DIRS.LEFT;
+            g.lastDecisionTile = '';
+          }
+
+          // تحديد سرعة الشبح حسب حالته
+          let speed = baseSpeed + (g.id === 'blinky' ? elroyBoost : 0);
+          if (g.state === 'EATEN') {
+            speed = baseSpeed * 1.95; // العيون تعود بسرعة لبيت الأشباح
+          } else if (frightenedTimer > 0) {
+            speed = baseSpeed * 0.6;
+          }
+
+          const cx = Math.round(g.x);
+          const cy = Math.round(g.y);
+          const nearCenter = Math.abs(g.x - cx) < 0.11 && Math.abs(g.y - cy) < 0.11;
+
+          // وصول العيون إلى باب بيت الأشباح لإعادة إحياء الشبح
+          if (g.state === 'EATEN' && cx === 9 && cy === 7 && nearCenter) {
+            g.x = 9;
+            g.y = 9;
+            g.state = 'IN_HOUSE';
+            g.wait = 45;
+            g.lastDecisionTile = '';
+            continue;
+          }
+
+          const tileKey = `${cx},${cy}`;
+          if (nearCenter && g.lastDecisionTile !== tileKey) {
+            g.x = cx;
+            g.y = cy;
+            g.lastDecisionTile = tileKey;
+
+            const allowGate = (g.state === 'EATEN');
+            // أولوية الاتجاهات الكلاسيكية عند تساوي المسافة: أعلى، يسار، أسفل، يمين
+            const orderedDirs = [DIRS.UP, DIRS.LEFT, DIRS.DOWN, DIRS.RIGHT];
+            const candidates = orderedDirs.filter(d => {
+              if (d.x === -g.dir.x && d.y === -g.dir.y) return false;
+              return !isWall(cx + d.x, cy + d.y, allowGate);
+            });
+
+            if (candidates.length > 0) {
+              if (frightenedTimer > 0 && g.state === 'ACTIVE') {
+                // وضع الخوف: اختيار مسار عشوائي عند التقاطعات
+                g.dir = candidates[Math.floor(Math.random() * candidates.length)];
+              } else {
+                // تحديد مربع الهدف (البيت للعيون، الزاوية للتشتت، أو خوارزمية الشخصية للملاحقة)
+                let target;
+                if (g.state === 'EATEN') {
+                  target = { x: 9, y: 7 };
+                } else if (globalMode === 'SCATTER') {
+                  target = g.scatterTarget;
+                } else {
+                  target = getGhostChaseTarget(g);
+                }
+
+                // اختيار الجار الأقرب إقليدياً لمربع الهدف (كما في خوارزمية Pac-Man الأصلية)
+                let bestDir = candidates[0];
+                let minDist = Infinity;
+                for (const d of candidates) {
+                  const dist = Math.hypot((cx + d.x) - target.x, (cy + d.y) - target.y);
+                  if (dist < minDist) {
+                    minDist = dist;
+                    bestDir = d;
+                  }
+                }
+                g.dir = bestDir;
+              }
+            } else {
+              // طريق مسدود: الالتفاف للخلف
+              g.dir = { x: -g.dir.x, y: -g.dir.y, angle: 0 };
+            }
+          }
+
+          g.x += g.dir.x * speed;
+          g.y += g.dir.y * speed;
+
+          // النفق الجانبي
+          if (g.x < -0.5) { g.x = COLS - 0.5; g.lastDecisionTile = ''; }
+          if (g.x > COLS - 0.5) { g.x = -0.5; g.lastDecisionTile = ''; }
+
+          // التحقق من التصادم مع باك مان (فقط للأشباح النشطة)
+          if (g.state === 'ACTIVE') {
+            const dist = Math.hypot(g.x - pacman.x, g.y - pacman.y);
+            if (dist < 0.65) {
+              if (frightenedTimer > 0) {
+                // أكل الشبح ومضاعفة النقاط: 200 -> 400 -> 800 -> 1600
+                ghostCombo = Math.min(ghostCombo + 1, 4);
+                const points = 200 * Math.pow(2, ghostCombo - 1);
+                score += points;
+                g.state = 'EATEN';
+                g.lastDecisionTile = '';
+                addFloatingScore(g.x, g.y, `+${points}`, '#38bdf8');
+                playTone(760 + ghostCombo * 120, 'sine', 0.22, 0.16);
+                updateHUD();
+              } else {
+                // خسارة محاولة
+                lives--;
+                playTone(170, 'sawtooth', 0.35, 0.16);
+                updateHUD();
+                if (lives <= 0) {
+                  gameState = 'GAMEOVER';
+                  showOverlay(
+                    'انتهت اللعبة!',
+                    `لقد حققت ${score} نقطة (أعلى نتيجة: ${highScore}).`,
+                    'العب مجدداً'
+                  );
+                  return;
+                } else {
+                  resetEntities();
+                  return;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // رسم اللعبة
+      function draw() {
+        const offsetX = (canvas.width / Math.min(window.devicePixelRatio || 1, 2) - COLS * tileSize) / 2;
+        const offsetY = (canvas.height / Math.min(window.devicePixelRatio || 1, 2) - ROWS * tileSize) / 2;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(offsetX, offsetY);
+
+        // 1. رسم المتاهة والنقاط
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = map[r][c];
+            const px = c * tileSize;
+            const py = r * tileSize;
+
+            if (cell === 1) {
+              ctx.fillStyle = '#0f2557';
+              ctx.strokeStyle = '#3b82f6';
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.roundRect(px + 2, py + 2, tileSize - 4, tileSize - 4, 5);
+              ctx.fill();
+              ctx.stroke();
+            } else if (cell === 4) {
+              ctx.fillStyle = '#f472b6';
+              ctx.fillRect(px, py + tileSize * 0.4, tileSize, tileSize * 0.2);
+            } else if (cell === 0) {
+              ctx.fillStyle = '#fde68a';
+              ctx.beginPath();
+              ctx.arc(px + tileSize / 2, py + tileSize / 2, Math.max(2.2, tileSize * 0.11), 0, Math.PI * 2);
+              ctx.fill();
+            } else if (cell === 2) {
+              const pulse = 0.8 + Math.sin(frameCount * 0.14) * 0.25;
+              ctx.fillStyle = '#facc15';
+              ctx.shadowColor = '#facc15';
+              ctx.shadowBlur = 10;
+              ctx.beginPath();
+              ctx.arc(px + tileSize / 2, py + tileSize / 2, tileSize * 0.26 * pulse, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            }
+          }
+        }
+
+        // 2. رسم باك مان
+        const pmx = pacman.x * tileSize + tileSize / 2;
+        const pmy = pacman.y * tileSize + tileSize / 2;
+        const pmr = tileSize * 0.42;
+
+        ctx.save();
+        ctx.translate(pmx, pmy);
+        ctx.rotate(pacman.dir.angle);
+        ctx.fillStyle = '#facc15';
+        ctx.shadowColor = 'rgba(250, 204, 21, 0.55)';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, pmr, pacman.mouth * Math.PI, (2 - pacman.mouth) * Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // 3. رسم الأشباح
+        for (const g of ghosts) {
+          const gx = g.x * tileSize + tileSize / 2;
+          const gy = g.y * tileSize + tileSize / 2;
+          const gr = tileSize * 0.4;
+
+          ctx.save();
+          ctx.translate(gx, gy);
+
+          // رسم الجسم فقط إذا لم يكن الشبح مأكولاً (EATEN يظهر بعيونه فقط)
+          if (g.state !== 'EATEN') {
+            let color = g.color;
+            if (frightenedTimer > 0 && g.state === 'ACTIVE') {
+              color = (frightenedTimer < 90 && Math.floor(frameCount / 8) % 2 === 0) ? '#f8fafc' : '#2563eb';
+            }
+
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(0, -gr * 0.15, gr, Math.PI, 0, false);
+            ctx.lineTo(gr, gr * 0.85);
+            ctx.lineTo(gr * 0.5, gr * 0.55);
+            ctx.lineTo(0, gr * 0.85);
+            ctx.lineTo(-gr * 0.5, gr * 0.55);
+            ctx.lineTo(-gr, gr * 0.85);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // العيون
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.arc(-gr * 0.32, -gr * 0.15, gr * 0.24, 0, Math.PI * 2);
+          ctx.arc(gr * 0.32, -gr * 0.15, gr * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-gr * 0.32 + g.dir.x * 2.2, -gr * 0.15 + g.dir.y * 2.2, gr * 0.12, 0, Math.PI * 2);
+          ctx.arc(gr * 0.32 + g.dir.x * 2.2, -gr * 0.15 + g.dir.y * 2.2, gr * 0.12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 4. رسم النقاط الطافية عند أكل الأشباح
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.life / 55);
+          ctx.fillStyle = ft.color;
+          ctx.font = `900 ${Math.max(12, tileSize * 0.55)}px Cairo, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(ft.text, ft.x * tileSize + tileSize / 2, ft.y * tileSize);
+          ctx.restore();
+          ft.y -= 0.025;
+          ft.life--;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        ctx.restore();
+      }
+
+      function loop() {
+        frameCount++;
+        if (gameState === 'PLAYING') {
+          if (frightenedTimer > 0) {
+            frightenedTimer--;
+            if (frightenedTimer === 0) ghostCombo = 0;
+          } else {
+            // تحديث موجات التشتت (Scatter) والملاحقة (Chase)
+            modeTimer++;
+            const currentWave = WAVE_SCHEDULE[Math.min(waveIndex, WAVE_SCHEDULE.length - 1)];
+            if (modeTimer >= currentWave.duration && waveIndex < WAVE_SCHEDULE.length - 1) {
+              waveIndex++;
+              modeTimer = 0;
+              globalMode = WAVE_SCHEDULE[waveIndex].mode;
+              reverseActiveGhosts();
+            }
+          }
+          updatePacman();
+          updateGhosts();
+        }
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function showOverlay(title, desc, btnText) {
+        overlayTitle.textContent = title;
+        overlayDesc.textContent = desc;
+        startBtn.textContent = btnText;
+        overlay.classList.remove('hidden');
+      }
+
+      function startGame() {
+        initAudio();
+        score = 0;
+        lives = 3;
+        level = 1;
+        cloneMap();
+        resetEntities();
+        updateHUD();
+        gameState = 'PLAYING';
+        overlay.classList.add('hidden');
+        pauseBtn.textContent = '⏸️';
+      }
+
+      function setDirection(dir, btn) {
+        initAudio();
+        pacman.nextDir = dir;
+        if (btn) {
+          btn.classList.add('active');
+          setTimeout(() => btn.classList.remove('active'), 140);
+        }
+      }
+
+      // 1. التحكم بالكيبورد: R = يمين، L = يسار، U/W/↑ = أعلى، D/S/↓ = أسفل
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'r' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          setDirection(DIRS.RIGHT, btnRight);
+        } else if (k === 'l' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setDirection(DIRS.LEFT, btnLeft);
+        } else if (k === 'u' || k === 'w' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          setDirection(DIRS.UP, btnUp);
+        } else if (k === 'd' || k === 's' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          setDirection(DIRS.DOWN, btnDown);
+        }
+      });
+
+      // 2. التحكم بالسحب باللمس (Swipe) على شاشة اللعب للجوال والتابلت
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        initAudio();
+        if (e.touches.length > 0) {
+          touchStartX = e.touches[0].clientX;
+          touchStartY = e.touches[0].clientY;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 0) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+          setDirection(dx > 0 ? DIRS.RIGHT : DIRS.LEFT, dx > 0 ? btnRight : btnLeft);
+        } else {
+          setDirection(dy > 0 ? DIRS.DOWN : DIRS.UP, dy > 0 ? btnDown : btnUp);
+        }
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: false });
+
+      // 3. أزرار اللمس السفلية (D-Pad)
+      const bindBtn = (el, dir) => {
+        el.addEventListener('touchstart', (e) => { e.preventDefault(); setDirection(dir, el); }, { passive: false });
+        el.addEventListener('mousedown', (e) => { e.preventDefault(); setDirection(dir, el); });
+      };
+      bindBtn(btnUp, DIRS.UP);
+      bindBtn(btnDown, DIRS.DOWN);
+      bindBtn(btnLeft, DIRS.LEFT);
+      bindBtn(btnRight, DIRS.RIGHT);
+
+      // أزرار الواجهة
+      startBtn.addEventListener('click', startGame);
+
+      soundBtn.addEventListener('click', () => {
+        muted = !muted;
+        soundBtn.textContent = muted ? '🔇' : '🔊';
+      });
+
+      pauseBtn.addEventListener('click', () => {
+        if (gameState === 'PLAYING') {
+          gameState = 'PAUSED';
+          pauseBtn.textContent = '▶️';
+          showOverlay('إيقاف مؤقت', 'اضغط استمرار لمتابعة اللعب', 'استمرار');
+          startBtn.onclick = () => {
+            gameState = 'PLAYING';
+            pauseBtn.textContent = '⏸️';
+            overlay.classList.add('hidden');
+            startBtn.onclick = startGame;
+          };
+        } else if (gameState === 'PAUSED') {
+          gameState = 'PLAYING';
+          pauseBtn.textContent = '⏸️';
+          overlay.classList.add('hidden');
+          startBtn.onclick = startGame;
+        }
+      });
+
+      // التهيئة والتشغيل
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = function () {
+        resizeCanvas();
+        cloneMap();
+        resetEntities();
+        updateHUD();
+        loop();
+      };
+    })();
+  </script>
+</body>
+</html>
